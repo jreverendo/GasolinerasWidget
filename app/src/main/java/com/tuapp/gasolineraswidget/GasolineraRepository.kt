@@ -1690,7 +1690,7 @@ class GasolineraRepository(context: Context) {
 
         private const val RECALC_REPOSO_KM = 5.0
         private const val RECALC_CONDUCCION_BATERIA_KM = 3.0
-        private const val RECALC_CONDUCCION_CARGA_KM = 1.0
+        private const val RECALC_CONDUCCION_CARGA_KM = 0.06
         private const val RECALC_CONDUCCION_BATERIA_MS = 4L * 60L * 1000L
         private const val RECALC_CONDUCCION_CARGA_MS = 60L * 1000L
 

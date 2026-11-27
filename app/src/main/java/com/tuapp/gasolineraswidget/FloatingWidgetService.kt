@@ -66,8 +66,8 @@ import kotlin.math.sqrt
  * El servicio no descarga ni calcula nada en el hilo principal: toda la
  * lectura de cache, ubicacion y red se hace en un ejecutor de un solo hilo.
  *
- * En ruta solicita actualizaciones de ubicacion cada 10 segundos y
- * recalcula la lista al superar 250 metros con corriente externa o 1500
+ * En ruta solicita actualizaciones de ubicacion cada 3 segundos y
+ * recalcula la lista al superar 60 metros con corriente externa o 1500
  * metros con bateria, refrescando la capsula sin intervencion del usuario.
  * Un vigilante de inactividad y los eventos de pantalla apagan el GPS cuando
  * no hace falta, de modo que el servicio nunca agota la bateria del coche.
@@ -1451,8 +1451,8 @@ class FloatingWidgetService : Service() {
      * Activa las actualizaciones de ruta solo con la capsula abierta, la
      * pantalla encendida y permiso de ubicacion.
      *
-     * La lista se recalcula cada 250 m si hay corriente externa o cada
-     * 1500 m con bateria, pero las lecturas llegan cada 10 segundos para
+     * La lista se recalcula cada 60 m si hay corriente externa o cada
+     * 1500 m con bateria, pero las lecturas llegan cada 3 segundos para
      * que el detector de modo ruta pueda evaluar su ventana de un minuto.
      * El GPS ya estaba activo con el refresco anterior; solo cambia la
      * frecuencia de las llamadas.
@@ -1594,7 +1594,7 @@ class FloatingWidgetService : Service() {
     /**
      * Recalcula localmente distancias, filtros y orden con la nueva
      * ubicacion. La descarga del JSON sigue su cache normal de 45 minutos:
-     * el umbral de 250 m no incrementa el consumo de datos.
+     * el umbral de 60 m no incrementa el consumo de datos.
      */
     private fun actualizarRuta(ubicacion: Ubicacion) {
         repository.registrarUbicacionDeRuta(ubicacion)
@@ -1671,7 +1671,7 @@ class FloatingWidgetService : Service() {
 
     /**
      * Umbral de desplazamiento para recalcular localmente distancias,
-     * filtros y orden de la lista. Con corriente externa se baja a 250 m
+     * filtros y orden de la lista. Con corriente externa se baja a 60 m
      * porque el dispositivo no consume bateria; con bateria se conserva el
      * umbral de 1500 m y el watchdog. La descarga del JSON no depende de
      * este valor y mantiene su cache normal.
@@ -1764,8 +1764,8 @@ class FloatingWidgetService : Service() {
 
         // Actualizacion automatica de ruta y proteccion de bateria.
         private const val UMBRAL_RECALCULO_BATERIA_METROS = 1500.0
-        private const val UMBRAL_RECALCULO_CORRIENTE_METROS = 250.0
-        private const val INTERVALO_MUESTREO_MS = 10000L
+        private const val UMBRAL_RECALCULO_CORRIENTE_METROS = 60.0
+        private const val INTERVALO_MUESTREO_MS = 3000L
         private const val DISTANCIA_MUESTREO_METROS = 0f
         private const val MOVIMIENTO_REAL_METROS = 100.0
         private const val INTERVALO_VIGILANCIA_MS = 2L * 60L * 1000L
