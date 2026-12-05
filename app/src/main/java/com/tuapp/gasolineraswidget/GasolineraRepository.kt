@@ -1656,9 +1656,9 @@ class GasolineraRepository(context: Context) {
 
         private const val TAG = "GasolineraRepository"
         private const val ENDPOINT =
-            "https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/" +
+            "https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes/" +
                 "PreciosCarburantes/EstacionesTerrestres/"
-        private const val HOST_MINISTERIO = "sedeaplicaciones.minetur.gob.es"
+        private const val HOST_MINISTERIO = "energia.serviciosmin.gob.es"
         private const val USER_AGENT = "Mozilla/5.0 (Android; GasolinerasWidget)"
         private const val CONNECT_TIMEOUT_SECONDS = 30L
         private const val READ_TIMEOUT_SECONDS = 60L

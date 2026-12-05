@@ -395,7 +395,7 @@ Intents declarados: `VIEW` con scheme `geo`, `VIEW` con scheme `https`,
 ### 9.4. Endpoint consumido
 
 ```
-GET https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/
+GET https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/
 Accept: application/json
 User-Agent: Mozilla/5.0 (Android; GasolinerasWidget)
 ```
@@ -406,7 +406,7 @@ User-Agent: Mozilla/5.0 (Android; GasolinerasWidget)
   reintento inmediato con cliente TLS compatible si el fallo es SSL.
 - Cliente de reserva `clienteHttpTlsCompat`: `COMPATIBLE_TLS`, TrustManager
   que acepta la cadena si el certificado sigue vigente, e interceptor que
-  rechaza cualquier host distinto de `sedeaplicaciones.minetur.gob.es`.
+  rechaza cualquier host distinto de `energia.serviciosmin.gob.es`.
 
 ### 9.5. Estructura del JSON que se explota
 
