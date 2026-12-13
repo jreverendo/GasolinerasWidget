@@ -153,6 +153,10 @@ class GasolineraRepository(context: Context) {
     private var listasEnMemoria: Map<ClaveLista, ListaCache> = emptyMap()
 
     @Volatile
+    private var datosCombustibleEnMemoria: Map<ClaveCombustibleCache, DatosCombustibleCache> =
+        emptyMap()
+
+    @Volatile
     private var municipioCache: MunicipioCache? = null
 
     @Volatile
@@ -1022,7 +1026,6 @@ class GasolineraRepository(context: Context) {
         val timestamp = leerTimestamp()
         if (timestamp <= 0L) return ListaCache(emptyList(), emptyMap())
 
-        val json = leerJsonCache(timestamp) ?: return ListaCache(emptyList(), emptyMap())
         val claveLista = ClaveLista(
             claveCombustible = claveCombustible,
             latitud = ubicacion.latitud,
@@ -1033,10 +1036,21 @@ class GasolineraRepository(context: Context) {
 
         listasEnMemoria[claveLista]?.let { return it }
 
+        val claveCombustibleCache = ClaveCombustibleCache(
+            claveCombustible = claveCombustible,
+            timestamp = timestamp
+        )
+        val datosCombustible = datosCombustibleEnMemoria[claveCombustibleCache]
+            ?: run {
+                val json = leerJsonCache(timestamp) ?: return ListaCache(emptyList(), emptyMap())
+                val parseado = parsearDatosCombustible(json, claveCombustible)
+                datosCombustibleEnMemoria = mapOf(claveCombustibleCache to parseado)
+                parseado
+            }
+
         return try {
-            val cache = calcularDesdeJson(
-                json = json,
-                claveCombustible = claveCombustible,
+            val cache = calcularDesdeDatos(
+                datos = datosCombustible,
                 latitudReferencia = ubicacion.latitud,
                 longitudReferencia = ubicacion.longitud,
                 limite = limite
@@ -1438,6 +1452,7 @@ class GasolineraRepository(context: Context) {
             jsonEnMemoria = json
             timestampJsonEnMemoria = timestamp
             listasEnMemoria = emptyMap()
+            datosCombustibleEnMemoria = emptyMap()
         } finally {
             if (temporal.exists()) {
                 temporal.delete()
@@ -1475,15 +1490,35 @@ class GasolineraRepository(context: Context) {
         jsonEnMemoria = null
         timestampJsonEnMemoria = 0L
         listasEnMemoria = emptyMap()
+        datosCombustibleEnMemoria = emptyMap()
     }
 
-    private fun calcularDesdeJson(
+    private data class ClaveCombustibleCache(
+        val claveCombustible: String,
+        val timestamp: Long
+    )
+
+    private data class EstacionBase(
+        val id: String,
+        val nombre: String,
+        val precio: Double,
+        val direccion: String,
+        val municipio: String,
+        val provincia: String,
+        val horario: String,
+        val latitud: Double,
+        val longitud: Double
+    )
+
+    private data class DatosCombustibleCache(
+        val estaciones: List<EstacionBase>,
+        val mediasProvinciales: Map<String, Double>
+    )
+
+    private fun parsearDatosCombustible(
         json: String,
-        claveCombustible: String,
-        latitudReferencia: Double,
-        longitudReferencia: Double,
-        limite: Int
-    ): ListaCache {
+        claveCombustible: String
+    ): DatosCombustibleCache {
         val estaciones = JSONObject(json).optJSONArray("ListaEESSPrecio")
             ?: throw IOException("La respuesta no contiene ListaEESSPrecio")
 
@@ -1522,26 +1557,16 @@ class GasolineraRepository(context: Context) {
                     .ifEmpty { nombre + "_" + latitud + "_" + longitud }
 
                 add(
-                    Gasolinera(
+                    EstacionBase(
                         id = id,
                         nombre = nombre,
                         precio = precio,
-                        distancia = distanciaKm(
-                            latitudReferencia,
-                            longitudReferencia,
-                            latitud,
-                            longitud
-                        ),
                         direccion = direccionFormateada,
                         municipio = municipio,
                         provincia = provincia,
                         horario = horario,
                         latitud = latitud,
-                        longitud = longitud,
-                        etiquetaRuta = "",
-                        penalizacionKm = 0.0,
-                        aDesmano = false,
-                        puntuacionAcceso = 0
+                        longitud = longitud
                     )
                 )
             }
@@ -1551,15 +1576,48 @@ class GasolineraRepository(context: Context) {
             suma / (conteosProvincia[provincia] ?: 1).toDouble()
         }
 
-        if (candidatas.isEmpty()) {
-            return ListaCache(emptyList(), mediasProvinciales)
+        return DatosCombustibleCache(candidatas, mediasProvinciales)
+    }
+
+    private fun calcularDesdeDatos(
+        datos: DatosCombustibleCache,
+        latitudReferencia: Double,
+        longitudReferencia: Double,
+        limite: Int
+    ): ListaCache {
+        if (datos.estaciones.isEmpty()) {
+            return ListaCache(emptyList(), datos.mediasProvinciales)
+        }
+
+        val candidatas = datos.estaciones.map { base ->
+            Gasolinera(
+                id = base.id,
+                nombre = base.nombre,
+                precio = base.precio,
+                distancia = distanciaKm(
+                    latitudReferencia,
+                    longitudReferencia,
+                    base.latitud,
+                    base.longitud
+                ),
+                direccion = base.direccion,
+                municipio = base.municipio,
+                provincia = base.provincia,
+                horario = base.horario,
+                latitud = base.latitud,
+                longitud = base.longitud,
+                etiquetaRuta = "",
+                penalizacionKm = 0.0,
+                aDesmano = false,
+                puntuacionAcceso = 0
+            )
         }
 
         val cercanas = candidatas
             .sortedBy { it.distancia }
             .take(limite.coerceAtLeast(1))
 
-        return ListaCache(cercanas, mediasProvinciales)
+        return ListaCache(cercanas, datos.mediasProvinciales)
     }
 
     private fun formatearDireccion(direccion: String, municipio: String): String {

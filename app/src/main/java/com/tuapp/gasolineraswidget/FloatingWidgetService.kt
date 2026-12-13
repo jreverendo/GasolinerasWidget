@@ -130,8 +130,11 @@ class FloatingWidgetService : Service() {
     private var actualizacionesRutaActivas = false
     private var proveedorRuta: String? = null
     private var ultimoMovimientoMs = 0L
+    private var ultimaVelocidadConduccionMs = 0L
+    private var ultimaMuestraVelocidad: Ubicacion? = null
     private var puntoMovimiento: Ubicacion? = null
     private var ultimaUbicacionRuta: Ubicacion? = null
+    private var ultimoRecalculoRutaMs = 0L
 
     /** Detector de modo ruta con histeresis temporal y rumbo de la marcha. */
     private val detectorRuta = RouteDirectionHelper()
@@ -199,7 +202,8 @@ class FloatingWidgetService : Service() {
     /**
      * Vigilante de inactividad: si pasan diez minutos sin un desplazamiento
      * real de mas de cien metros, se asume que el coche esta aparcado y se
-     * cierra la capsula para dejar consumo cero.
+     * cierra la capsula para dejar consumo cero. Con bateria tambien se
+     * cierra tras treinta minutos sin superar 20 km/h.
      */
     private val tareaVigilancia = object : Runnable {
         override fun run() {
@@ -210,6 +214,17 @@ class FloatingWidgetService : Service() {
                 ahora - ultimoMovimientoMs >= INACTIVIDAD_MAXIMA_MS
             ) {
                 Log.i(TAG, "Sin movimiento real; se cierra la capsula para ahorrar bateria")
+                detenerServicio()
+                return
+            }
+            if (!estaConectadoACorriente(this@FloatingWidgetService) &&
+                ultimaVelocidadConduccionMs > 0L &&
+                ahora - ultimaVelocidadConduccionMs >= BAJA_VELOCIDAD_MAXIMA_MS
+            ) {
+                Log.i(
+                    TAG,
+                    "Sin superar 20 km/h en 30 min con bateria; se cierra la capsula"
+                )
                 detenerServicio()
                 return
             }
@@ -1438,7 +1453,10 @@ class FloatingWidgetService : Service() {
     }
 
     private fun reiniciarVigilancia() {
-        ultimoMovimientoMs = System.currentTimeMillis()
+        val ahora = System.currentTimeMillis()
+        ultimoMovimientoMs = ahora
+        ultimaVelocidadConduccionMs = ahora
+        ultimaMuestraVelocidad = null
         handler.removeCallbacks(tareaVigilancia)
         handler.postDelayed(tareaVigilancia, INTERVALO_VIGILANCIA_MS)
     }
@@ -1573,6 +1591,11 @@ class FloatingWidgetService : Service() {
             }
         }
 
+        val velocidadMps = estimarVelocidadVigilancia(punto)
+        if (velocidadMps >= VELOCIDAD_CONDUCCION_MINIMA_MPS) {
+            ultimaVelocidadConduccionMs = ahora
+        }
+
         val referenciaRuta = ultimaUbicacionRuta
         val desplazamientoRuta = if (referenciaRuta == null) {
             Double.MAX_VALUE
@@ -1585,10 +1608,39 @@ class FloatingWidgetService : Service() {
             )
         }
 
-        if (desplazamientoRuta < umbralRecalculoMetros()) return
+        val debeRecalcular = if (modoRuta) {
+            desplazamientoRuta >= UMBRAL_RECALCULO_RUTA_METROS ||
+                ultimoRecalculoRutaMs <= 0L ||
+                ahora - ultimoRecalculoRutaMs >= INTERVALO_RECALCULO_RUTA_MS
+        } else {
+            desplazamientoRuta >= umbralRecalculoMetros()
+        }
+
+        if (!debeRecalcular) return
 
         ultimaUbicacionRuta = punto
+        ultimoRecalculoRutaMs = ahora
         actualizarRuta(punto)
+    }
+
+    private fun estimarVelocidadVigilancia(punto: Ubicacion): Double {
+        val previa = ultimaMuestraVelocidad
+        ultimaMuestraVelocidad = punto
+
+        val declarada = punto.velocidadMps?.toDouble()
+        if (declarada != null && declarada.isFinite() && declarada > 0.5) {
+            return declarada
+        }
+        if (previa == null) return 0.0
+        val deltaMs = punto.timestampMillis - previa.timestampMillis
+        if (deltaMs <= 0L || deltaMs > 60_000L) return 0.0
+        val metros = distanciaMetros(
+            previa.latitud,
+            previa.longitud,
+            punto.latitud,
+            punto.longitud
+        )
+        return metros / (deltaMs / 1000.0)
     }
 
     /**
@@ -1765,11 +1817,15 @@ class FloatingWidgetService : Service() {
         // Actualizacion automatica de ruta y proteccion de bateria.
         private const val UMBRAL_RECALCULO_BATERIA_METROS = 1500.0
         private const val UMBRAL_RECALCULO_CORRIENTE_METROS = 60.0
+        private const val UMBRAL_RECALCULO_RUTA_METROS = 100.0
+        private const val INTERVALO_RECALCULO_RUTA_MS = 5000L
         private const val INTERVALO_MUESTREO_MS = 3000L
         private const val DISTANCIA_MUESTREO_METROS = 0f
         private const val MOVIMIENTO_REAL_METROS = 100.0
         private const val INTERVALO_VIGILANCIA_MS = 2L * 60L * 1000L
         private const val INACTIVIDAD_MAXIMA_MS = 10L * 60L * 1000L
+        private const val BAJA_VELOCIDAD_MAXIMA_MS = 30L * 60L * 1000L
+        private const val VELOCIDAD_CONDUCCION_MINIMA_MPS = 20.0 / 3.6
         private const val CACHE_RUTA_MAX_EDAD_MS = 45L * 60L * 1000L
         private const val RADIO_TIERRA_KM = 6371.0088
 

@@ -494,14 +494,14 @@ Notas de lectura reales del codigo:
      11.1 m/s = 40 km/h, tolerando un 20 % de muestras discordantes).
 3. Si cambia el modo, se repinta el color del cierre y se reordena la lista
    sin esperar al siguiente refresco.
-4. El umbral de recalculo local depende de la alimentacion:
-   `60 m` con corriente externa (AC, USB o inalambrica) y `1500 m` con
-   bateria. Al superarlo se llama a `actualizarRuta`. Con corriente el
-   umbral es pequeno a proposito: a 50 km/h el GPS avanza unos 42 m cada
-   3 s, asi que el umbral se supera en dos o tres lecturas a velocidad de
-   ciudad y en una sola por encima de unos 72 km/h; la lista sigue la
-   posicion casi en tiempo real, mientras que con bateria se conserva
-   `1500 m` para no agotarla.
+4. El umbral de recalculo local depende del modo ruta y de la alimentacion:
+   cuando `modoRuta` esta activo se recalcula cada `5 s` o `100 m` (lo que
+   ocurra antes) con independencia de si el aparato reporta corriente o
+   bateria. Fuera de `modoRuta` se conserva `60 m` con corriente externa
+   (AC, USB o inalambrica) y `1500 m` con bateria. Al superarlo se llama a
+   `actualizarRuta`. `GasolineraRepository` cachea en memoria las estaciones
+   ya parseadas por `(timestamp, claveCombustible)` para no volver a parsear
+   el JSON de ~12 MB en cada recalculo.
 5. `actualizarRuta` registra la ubicacion en el repositorio
    (`registrarUbicacionDeRuta`, que valida rangos y fuerza `force_recalc`),
    recalcula distancias y filtros en el ejecutor, y solo descarga el JSON si
@@ -510,7 +510,9 @@ Notas de lectura reales del codigo:
    - `ACTION_SCREEN_OFF` detiene las actualizaciones; `ACTION_SCREEN_ON` las
      reanuda.
    - Vigilancia cada 2 min: si pasan 10 min sin un desplazamiento real de mas
-     de 100 m, se cierra la capsula (`INACTIVIDAD_MAXIMA_MS`).
+     de 100 m, se cierra la capsula (`INACTIVIDAD_MAXIMA_MS`). Con bateria
+     tambien se cierra si pasan 30 min sin superar 20 km/h
+     (`BAJA_VELOCIDAD_MAXIMA_MS`, `VELOCIDAD_CONDUCCION_MINIMA_MPS`).
    - `onDestroy` hace `removeUpdates`, `removeCallbacksAndMessages`,
      `shutdownNow` y `stopForeground(STOP_FOREGROUND_REMOVE)`.
 7. En el widget, el mismo estado se usa en `WidgetUpdateScheduler`:
@@ -604,10 +606,14 @@ Notas de lectura reales del codigo:
 | `RETRY_DELAY_MS` | 2000 ms | `GasolineraRepository` |
 | `UMBRAL_RECALCULO_CORRIENTE_METROS` | 60.0 | `FloatingWidgetService` |
 | `UMBRAL_RECALCULO_BATERIA_METROS` | 1500.0 | `FloatingWidgetService` |
+| `UMBRAL_RECALCULO_RUTA_METROS` | 100.0 | `FloatingWidgetService` |
+| `INTERVALO_RECALCULO_RUTA_MS` | 5000 ms | `FloatingWidgetService` |
 | `INTERVALO_MUESTREO_MS` | 3000 ms | `FloatingWidgetService` |
 | `MOVIMIENTO_REAL_METROS` | 100.0 | `FloatingWidgetService` |
 | `INTERVALO_VIGILANCIA_MS` | 2 min | `FloatingWidgetService` |
 | `INACTIVIDAD_MAXIMA_MS` | 10 min | `FloatingWidgetService` |
+| `BAJA_VELOCIDAD_MAXIMA_MS` | 30 min | `FloatingWidgetService` |
+| `VELOCIDAD_CONDUCCION_MINIMA_MPS` | 20.0 / 3.6 (20 km/h) | `FloatingWidgetService` |
 | `CACHE_RUTA_MAX_EDAD_MS` | 45 min | `FloatingWidgetService` |
 | `MAX_FILAS_EXTRA` | 4 | `FloatingWidgetService` |
 | `ESCALA_GRANDE` / `ESCALA_COMPACTA` | 1.25 / 1.0 | `FloatingWidgetService` |
