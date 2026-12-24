@@ -149,12 +149,6 @@ class FloatingWidgetService : Service() {
     private var escalaActual = 1f
 
     /**
-     * Ultimo umbral de desplazamiento aplicado. Solo se usa para dejar un
-     * rastro en el log cuando cambia la alimentacion del dispositivo.
-     */
-    private var ultimoUmbralRecalculo = 0.0
-
-    /**
      * Medidas originales de cada vista tal y como se inflan desde el XML.
      * Se capturan una sola vez para que reaplicar la escala sea idempotente
      * aunque la configuracion cambie varias veces.
@@ -1608,13 +1602,9 @@ class FloatingWidgetService : Service() {
             )
         }
 
-        val debeRecalcular = if (modoRuta) {
-            desplazamientoRuta >= UMBRAL_RECALCULO_RUTA_METROS ||
-                ultimoRecalculoRutaMs <= 0L ||
-                ahora - ultimoRecalculoRutaMs >= INTERVALO_RECALCULO_RUTA_MS
-        } else {
-            desplazamientoRuta >= umbralRecalculoMetros()
-        }
+        val debeRecalcular = desplazamientoRuta >= UMBRAL_RECALCULO_RUTA_METROS ||
+            ultimoRecalculoRutaMs <= 0L ||
+            ahora - ultimoRecalculoRutaMs >= INTERVALO_RECALCULO_RUTA_MS
 
         if (!debeRecalcular) return
 
@@ -1721,32 +1711,6 @@ class FloatingWidgetService : Service() {
         return gestor.isInteractive
     }
 
-    /**
-     * Umbral de desplazamiento para recalcular localmente distancias,
-     * filtros y orden de la lista. Con corriente externa se baja a 60 m
-     * porque el dispositivo no consume bateria; con bateria se conserva el
-     * umbral de 1500 m y el watchdog. La descarga del JSON no depende de
-     * este valor y mantiene su cache normal.
-     */
-    private fun umbralRecalculoMetros(): Double {
-        val conCorriente = estaConectadoACorriente(this)
-        val umbral = if (conCorriente) {
-            UMBRAL_RECALCULO_CORRIENTE_METROS
-        } else {
-            UMBRAL_RECALCULO_BATERIA_METROS
-        }
-        if (umbral != ultimoUmbralRecalculo) {
-            ultimoUmbralRecalculo = umbral
-            Log.i(
-                TAG,
-                "Umbral de recalculo local: " + umbral.toInt() +
-                    " m; alimentacion " +
-                    (if (conCorriente) "externa" else "bateria")
-            )
-        }
-        return umbral
-    }
-
     private fun distanciaMetros(
         latitudOrigen: Double,
         longitudOrigen: Double,
@@ -1814,9 +1778,7 @@ class FloatingWidgetService : Service() {
         // pantallas de densidad muy alta y conserva los modulos nitidos.
         private const val QR_MAXIMO_PX = 768
 
-        // Actualizacion automatica de ruta y proteccion de bateria.
-        private const val UMBRAL_RECALCULO_BATERIA_METROS = 1500.0
-        private const val UMBRAL_RECALCULO_CORRIENTE_METROS = 60.0
+        // Actualizacion automatica de ruta/ciudad y proteccion de bateria.
         private const val UMBRAL_RECALCULO_RUTA_METROS = 100.0
         private const val INTERVALO_RECALCULO_RUTA_MS = 5000L
         private const val INTERVALO_MUESTREO_MS = 3000L

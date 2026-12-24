@@ -494,11 +494,9 @@ Notas de lectura reales del codigo:
      11.1 m/s = 40 km/h, tolerando un 20 % de muestras discordantes).
 3. Si cambia el modo, se repinta el color del cierre y se reordena la lista
    sin esperar al siguiente refresco.
-4. El umbral de recalculo local depende del modo ruta y de la alimentacion:
-   cuando `modoRuta` esta activo se recalcula cada `5 s` o `100 m` (lo que
-   ocurra antes) con independencia de si el aparato reporta corriente o
-   bateria. Fuera de `modoRuta` se conserva `60 m` con corriente externa
-   (AC, USB o inalambrica) y `1500 m` con bateria. Al superarlo se llama a
+4. El umbral de recalculo local de la capsula es unico en ciudad y en ruta:
+   se recalcula cada `5 s` o `100 m` (lo que ocurra antes) con independencia
+   de si el aparato reporta corriente o bateria. Al superarlo se llama a
    `actualizarRuta`. `GasolineraRepository` cachea en memoria las estaciones
    ya parseadas por `(timestamp, claveCombustible)` para no volver a parsear
    el JSON de ~12 MB en cada recalculo.
@@ -604,8 +602,6 @@ Notas de lectura reales del codigo:
 | `LIMITE_CANDIDATOS` / `LIMITE_MOSTRAR` | 100 / 5 | `GasolineraRepository` |
 | `CALL_TIMEOUT_SECONDS` | 180 s | `GasolineraRepository` |
 | `RETRY_DELAY_MS` | 2000 ms | `GasolineraRepository` |
-| `UMBRAL_RECALCULO_CORRIENTE_METROS` | 60.0 | `FloatingWidgetService` |
-| `UMBRAL_RECALCULO_BATERIA_METROS` | 1500.0 | `FloatingWidgetService` |
 | `UMBRAL_RECALCULO_RUTA_METROS` | 100.0 | `FloatingWidgetService` |
 | `INTERVALO_RECALCULO_RUTA_MS` | 5000 ms | `FloatingWidgetService` |
 | `INTERVALO_MUESTREO_MS` | 3000 ms | `FloatingWidgetService` |
